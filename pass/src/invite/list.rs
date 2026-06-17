@@ -112,19 +112,24 @@ impl<C: PassClientContext> PassClient<C> {
         let response: GetPendingInvitesResponse = assert_response!(res);
 
         let mut result = Vec::new();
-        let mut failure_count = 0;
+        let mut failures = Vec::new();
         for invite in response.invites {
+            let token = invite.invite_token.clone();
             match self.invite_response_to_invite(invite).await {
                 Ok(opened) => result.push(opened),
                 Err(e) => {
-                    warn!("Error opening invite: {e}");
-                    failure_count += 1;
+                    warn!("Error opening invite [{token}]: {e:#}");
+                    failures.push(format!("  - invite [{token}]: {e:#}"));
                 }
             }
         }
 
-        if failure_count > 0 {
-            error!("Failed to open {failure_count} invites");
+        if !failures.is_empty() {
+            error!(
+                "Failed to open {} invites:\n{}",
+                failures.len(),
+                failures.join("\n")
+            );
         }
 
         Ok(result)
